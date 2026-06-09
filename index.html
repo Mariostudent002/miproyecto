@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Camino de Decisiones Historicas</title>
+  <style>
+    :root {
+      --ink: #17212b;
+      --paper: #fbfaf6;
+      --muted: #5d6672;
+      --line: #d8d3c8;
+      --gold: #d6a33a;
+      --red: #c84d3a;
+      --green: #32705c;
+      --blue: #315f9f;
+      --violet: #765276;
+      --human: #2f6f73;
+      --panel: #ffffff;
+      --shadow: 0 18px 45px rgba(23, 33, 43, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+      line-height: 1.55;
+    }
+
+    img,
+    video {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    button,
+    a {
+      font: inherit;
+    }
+
+    .top {
+      min-height: 92vh;
+      display: grid;
+      align-items: center;
+      padding: 32px 20px 18px;
+      background:
+        linear-gradient(90deg, rgba(23, 33, 43, 0.84), rgba(23, 33, 43, 0.45)),
+        url("https://commons.wikimedia.org/wiki/Special:FilePath/West_and_East_Germans_at_the_Brandenburg_Gate_in_1989.jpg") center / cover;
+      color: #fff;
+    }
+
+    .top-inner {
+      width: min(1120px, 100%);
+      margin: 0 auto;
+      display: grid;
+      gap: 24px;
+    }
+
+    .kicker {
+      width: fit-content;
+      padding: 7px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.46);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    p {
+      margin: 0;
+    }
+
+    h1 {
+      max-width: 820px;
+      font-size: clamp(2.3rem, 8vw, 5.8rem);
+      line-height: 0.98;
+      letter-spacing: 0;
+    }
+
+    .intro {
+      max-width: 760px;
+      font-size: clamp(1rem, 2vw, 1.25rem);
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    .scorebar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-top: 8px;
+    }
+
+    .score {
+      min-width: 220px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: #fff;
+      color: var(--ink);
+      font-weight: 800;
+      box-shadow: var(--shadow);
+    }
+
+    .reset {
+      min-height: 46px;
+      padding: 0 16px;
+      border: 0;
+      border-radius: 8px;
+      color: #fff;
+      background: var(--red);
+      cursor: pointer;
+      font-weight: 800;
+    }
+
+    .map {
+      width: min(1120px, calc(100% - 40px));
+      margin: -34px auto 0;
+      padding: 18px;
+      border-radius: 8px;
+      background: #fff;
+      box-shadow: var(--shadow);
+      position: relative;
+      z-index: 2;
+    }
+
+    .road {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(120px, 1fr));
+      gap: 12px;
+      position: relative;
+    }
+
+    .road::before {
+      content: "";
+      position: absolute;
+      left: 7%;
+      right: 7%;
+      top: 23px;
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--gold), var(--red), var(--green), var(--blue), var(--violet), var(--human));
+    }
+
+    .road a {
+      color: var(--ink);
+      text-decoration: none;
+      text-align: center;
+      display: grid;
+      gap: 8px;
+      justify-items: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .node {
+      width: 52px;
+      height: 52px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-weight: 900;
+      border: 5px solid #fff;
+      box-shadow: 0 6px 18px rgba(23, 33, 43, 0.18);
+    }
+
+    .road a:nth-child(1) .node { background: var(--gold); }
+    .road a:nth-child(2) .node { background: var(--red); }
+    .road a:nth-child(3) .node { background: var(--green); }
+    .road a:nth-child(4) .node { background: var(--blue); }
+    .road a:nth-child(5) .node { background: var(--violet); }
+    .road a:nth-child(6) .node { background: var(--human); }
+
+    .road span:last-child {
+      font-weight: 800;
+      font-size: 0.86rem;
+    }
+
+    .level {
+      padding: 72px 20px;
+      border-top: 1px solid var(--line);
+    }
+
+    .level:nth-of-type(odd) {
+      background: #fff;
+    }
+
+    .level-inner {
+      width: min(1120px, 100%);
+      margin: 0 auto;
+      display: grid;
+      gap: 28px;
+    }
+
+    .level-head {
+      display: grid;
+      gap: 12px;
+      max-width: 900px;
+    }
+
+    .tag {
+      width: fit-content;
+      padding: 6px 10px;
+      border-radius: 999px;
+      color: #fff;
+      font-weight: 900;
+      font-size: 0.82rem;
+    }
+
+    .n1 .tag { background: var(--gold); }
+    .n2 .tag { background: var(--red); }
+    .n3 .tag { background: var(--green); }
+    .n4 .tag { background: var(--blue); }
+    .n5 .tag { background: var(--violet); }
+    .n6 .tag { background: var(--human); }
+
+    h2 {
+      font-size: clamp(1.7rem, 5vw, 3.15rem);
+      line-height: 1.05;
+      letter-spacing: 0;
+    }
+
+    .brief {
+      max-width: 850px;
+      color: var(--muted);
+      font-size: 1.05rem;
+    }
+
+    .media-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .avatar-grid {
+      grid-template-columns: minmax(0, 560px);
+      justify-content: center;
+    }
+
+    .avatar-grid .media-card {
+      min-height: 520px;
+    }
+
+    .media-card {
+      min-height: 270px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #e9e3d7;
+      position: relative;
+      box-shadow: 0 10px 28px rgba(23, 33, 43, 0.1);
+    }
+
+    .media-card figcaption {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 12px 14px;
+      color: #fff;
+      font-weight: 800;
+      background: linear-gradient(0deg, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0));
+    }
+
+    .video-frame {
+      background: #111;
+    }
+
+    .interview {
+      display: grid;
+      gap: 14px;
+      padding: 22px;
+      border-left: 6px solid var(--red);
+      background: #fff7ee;
+    }
+
+    .interview h3,
+    .reflection h3 {
+      font-size: 1.25rem;
+    }
+
+    blockquote {
+      margin: 0;
+      padding: 16px 18px;
+      border-radius: 8px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 1.02rem;
+    }
+
+    .audio-box {
+      display: grid;
+      gap: 8px;
+      color: var(--muted);
+    }
+
+    audio {
+      width: 100%;
+    }
+
+    .challenges {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .challenge {
+      display: grid;
+      gap: 14px;
+      align-content: start;
+      min-height: 100%;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: 0 8px 26px rgba(23, 33, 43, 0.08);
+    }
+
+    .challenge h4 {
+      font-size: 1.05rem;
+    }
+
+    .choices {
+      display: grid;
+      gap: 10px;
+    }
+
+    .choice {
+      min-height: 48px;
+      padding: 11px 12px;
+      border: 1px solid #cfd5dc;
+      border-radius: 8px;
+      background: #f7f8fa;
+      color: var(--ink);
+      text-align: left;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .choice:hover {
+      border-color: var(--blue);
+      background: #eef5ff;
+    }
+
+    .choice:disabled {
+      cursor: default;
+      opacity: 0.72;
+    }
+
+    .choice.selected.good {
+      border-color: var(--green);
+      background: #e8f3ef;
+    }
+
+    .choice.selected.bad {
+      border-color: var(--red);
+      background: #fbebe8;
+    }
+
+    .result {
+      display: none;
+      padding: 12px;
+      border-radius: 8px;
+      font-weight: 800;
+    }
+
+    .result.show {
+      display: grid;
+      gap: 10px;
+    }
+
+    .result.good {
+      color: #0e4f3c;
+      background: #e8f3ef;
+    }
+
+    .result.bad {
+      color: #7c2419;
+      background: #fbebe8;
+    }
+
+    .result img {
+      aspect-ratio: 16 / 9;
+      border-radius: 8px;
+      max-height: 190px;
+    }
+
+    .reflection {
+      display: grid;
+      gap: 12px;
+      padding: 22px;
+      border-left: 6px solid var(--violet);
+      background: #f5eef6;
+    }
+
+    .sources {
+      padding: 44px 20px;
+      background: var(--ink);
+      color: #fff;
+    }
+
+    .sources-inner {
+      width: min(1120px, 100%);
+      margin: 0 auto;
+      display: grid;
+      gap: 12px;
+    }
+
+    .sources a {
+      color: #ffe08a;
+    }
+
+    .source-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      padding: 0;
+      margin: 0;
+      list-style: none;
+    }
+
+    @media (max-width: 880px) {
+      .top {
+        min-height: 88vh;
+      }
+
+      .map {
+        margin-top: 0;
+        width: 100%;
+        border-radius: 0;
+      }
+
+      .road {
+        grid-template-columns: 1fr;
+      }
+
+      .road::before {
+        top: 0;
+        bottom: 0;
+        left: 26px;
+        right: auto;
+        width: 6px;
+        height: auto;
+        background: linear-gradient(180deg, var(--gold), var(--red), var(--green), var(--blue), var(--violet), var(--human));
+      }
+
+      .road a {
+        grid-template-columns: 52px 1fr;
+        text-align: left;
+        align-items: center;
+        justify-items: start;
+      }
+
+      .media-grid,
+      .challenges {
+        grid-template-columns: 1fr;
+      }
+
+      .level {
+        padding: 54px 18px;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .top {
+        padding-inline: 16px;
+      }
+
+      .score,
+      .reset {
+        width: 100%;
+      }
+
+      .media-card {
+        min-height: 220px;
+      }
+
+      .challenge,
+      .interview,
+      .reflection {
+        padding: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <p class="kicker">Proyecto historico interactivo</p>
+      <h1>Camino de decisiones historicas</h1>
+      <p class="intro">
+        Recorre seis niveles de la historia contemporanea y las humanidades. En cada nivel hay imagenes, una explicacion breve y tres decisiones que ponen a prueba la Cultura de Paz, la democracia y la responsabilidad digital.
+      </p>
+      <div class="scorebar" aria-live="polite">
+        <div class="score" id="score">0 / 18 decisiones responsables</div>
+        <button class="reset" id="resetBtn" type="button">Reiniciar camino</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="map" aria-label="Mapa de niveles">
+    <div class="road">
+      <a href="#nivel-1"><span class="node">1</span><span>Colapso y guerra</span></a>
+      <a href="#nivel-2"><span class="node">2</span><span>Mexico de Oro</span></a>
+      <a href="#nivel-3"><span class="node">3</span><span>Crisis y democracia</span></a>
+      <a href="#nivel-4"><span class="node">4</span><span>Revolucion digital</span></a>
+      <a href="#nivel-5"><span class="node">5</span><span>Mi identidad</span></a>
+      <a href="#nivel-6"><span class="node">6</span><span>Humanidades</span></a>
+    </div>
+  </nav>
+
+  <main>
+    <section class="level n1" id="nivel-1">
+      <div class="level-inner">
+        <div class="level-head">
+          <span class="tag">Nivel 1: 1929-1945</span>
+          <h2>El Gran Colapso y la Guerra</h2>
+          <p class="brief">
+            El Crack de 1929 provoco desempleo, hambre y miedo. En ese contexto crecieron movimientos totalitarios como el nazismo y el fascismo, que usaron propaganda, odio y violencia para ganar poder.
+          </p>
+        </div>
+
+        <div class="media-grid" aria-label="Imagenes del nivel 1">
+          <figure class="media-card">
+            <img src="https://commons.wikimedia.org/wiki/Special:FilePath/Unemployed_men_queued_outside_a_depression_soup_kitchen_opened_in_Chicago_by_Al_Capone%2C_02-1931_-_NARA_-_541927.jpg" alt="Personas esperando comida durante la Gran Depresion" />
+            <figcaption>Crisis economica y desempleo</figcaption>
+          </figure>
+          <figure class="media-card">
+            <img src="https://commons.wikimedia.org/wiki/Special:FilePath/Reichsparteitag_1935_Nazi_Germany.jpg" alt="Concentracion politica masiva en Nuremberg durante el nazismo" />
+            <figcaption>Propaganda totalitaria</figcaption>
+          </figure>
+        </div>
+
+        <div class="challenges">
+          <article class="challenge">
+            <h4>Reto 1: Promesa peligrosa</h4>
+            <p>Un lider promete comida y trabajo a cambio de perseguir a grupos diferentes.</p>
+            <div class="choices">
+              <button class="choice" data-type="bad" data-response="Perdiste: aceptar el odio abre la puerta a persecucion, campos de concentracion y genocidio." data-image="https://commons.wikimedia.org/wiki/Special:FilePath/Auschwitz_-_The_Gate_of_Death_%2810900546855%29.jpg">A. Aceptar el odio para sobrevivir.</button>
+              <button class="choice" data-type="good" data-response="Decision responsable: defiendes la Cultura de Paz y pides soluciones sin culpar a grupos vulnerables.">B. Defender la Cultura de Paz.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: el silencio permite que la violencia avance y se normalice." data-image="https://commons.wikimedia.org/wiki/Special:FilePath/Auschwitz_-_The_Gate_of_Death_%2810900546855%29.jpg">C. Callarte aunque sepas que es injusto.</button>
+            </div>
+            <div class="result" aria-live="polite"></div>
+          </article>
+
+          <article class="challenge">
+            <h4>Reto 2: Culpa facil</h4>
+            <p>Durante la crisis, una campana culpa a extranjeros y minorias por la pobreza.</p>
+            <div class="choices">
+              <button class="choice" data-type="bad" data-response="Perdiste: buscar enemigos falsos no resuelve la crisis; solo alimenta discriminacion.">A. Repetir la culpa sin investigar.</button>
+              <button class="choice" data-type="good" data-response="Decision responsable: organizas ayuda comunitaria y exiges trabajo digno sin atacar a nadie.">B. Organizar apoyo comunitario.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: la censura y la obediencia ciega fortalecen al autoritarismo.">C. Apoyar censura para evitar preguntas.</button>
+            </div>
+            <div class="result" aria-live="polite"></div>
+          </article>
+
+          <article class="challenge">
+            <h4>Reto 3: Propaganda</h4>
+            <p>Te entregan propaganda que usa miedo, nacionalismo extremo y mentiras.</p>
+            <div class="choices">
+              <button class="choice" data-type="bad" data-response="Perdiste: la propaganda convierte prejuicios en violencia politica.">A. Repartirla porque todos lo hacen.</button>
+              <button class="choice" data-type="good" data-response="Decision responsable: revisas fuentes, detectas manipulacion y no participas en mensajes de odio.">B. Revisar la informacion.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: responder con violencia tambien rompe la paz y agrava el conflicto.">C. Atacar a quien piensa distinto.</button>
+            </div>
+            <div class="result" aria-live="polite"></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="level n2" id="nivel-2">
+      <div class="level-inner">
+        <div class="level-head">
+          <span class="tag">Nivel 2: 1954-1970</span>
+          <h2>El Mexico de Oro y la Familia</h2>
+          <p class="brief">
+            Durante el Desarrollo Estabilizador, Mexico vivio crecimiento economico, urbanizacion, expansion de servicios y una sensacion de estabilidad para muchas familias, aunque no todos recibieron los mismos beneficios.
+          </p>
+        </div>
+
+        <div class="media-grid" aria-label="Imagenes del nivel 2">
+          <figure class="media-card">
+            <img src="https://commons.wikimedia.org/wiki/Special:FilePath/Torre_Latinoamericana_1.jpg" alt="Torre Latinoamericana en la Ciudad de Mexico" />
+            <figcaption>Urbanizacion y modernizacion</figcaption>
+          </figure>
+          <figure class="media-card">
+            <img src="https://commons.wikimedia.org/wiki/Special:FilePath/Arcos_zapopan.jpg" alt="Arcos de entrada a la zona peatonal de Zapopan, Jalisco" />
+            <figcaption>Comunidad de Zapopan, Jalisco</figcaption>
+          </figure>
+        </div>
+
+        <div class="interview">
+          <h3>Entrevista obligatoria</h3>
+          <p><strong>Pregunta:</strong> ¿Como era la vida en los 60/70? ¿Para que alcanzaba el dinero? ¿Como cambio tu ciudad?</p>
+          <blockquote>
+            Testimonio familiar: "Mi abuelo me conto que en los años sesenta y setenta la vida era mas tranquila, aunque tambien habia menos comodidades. Muchas familias compraban en mercados o tienditas cercanas, y con el salario alcanzaba para la comida basica, pagar servicios y, si se administraban bien, ahorrar un poco. No todos tenian telefono, television o carro, por eso la convivencia en la calle y con los vecinos era mas comun. La ciudad empezo a cambiar con mas avenidas, escuelas, transporte, edificios y negocios. Tambien recuerda que la gente valoraba mucho tener un trabajo estable, porque eso daba seguridad a toda la familia."
+          </blockquote>
+          
+        </div>
+
+        <div class="challenges">
+          <article class="challenge">
+            <h4>Reto 1: Salario estable</h4>
+            <p>Tu familia recibe un ingreso mas estable gracias al crecimiento economico.</p>
+            <div class="choices">
+              <button class="choice" data-type="good" data-response="Decision responsable: usas la estabilidad para estudiar, ahorrar y apoyar necesidades familiares.">A. Ahorrar y seguir estudiando.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: el consumo sin plan ignora que la estabilidad puede cambiar.">B. Gastar todo porque parece seguro.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: olvidar a quienes quedaron fuera del desarrollo aumenta desigualdad.">C. Pensar que todos vivian igual.</button>
+            </div>
+            <div class="result" aria-live="polite"></div>
+          </article>
+
+          <article class="challenge">
+            <h4>Reto 2: Ciudad que crece</h4>
+            <p>La ciudad se expande con nuevas calles, edificios, escuelas y servicios.</p>
+            <div class="choices">
+              <button class="choice" data-type="bad" data-response="Perdiste: crecer sin plan puede causar contaminacion, desigualdad y mala calidad de vida.">A. Construir sin cuidar el entorno.</button>
+              <button class="choice" data-type="good" data-response="Decision responsable: apoyas transporte, escuelas y espacios publicos para que el progreso sea compartido.">B. Planear servicios para todos.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: ignorar la memoria de la comunidad borra parte de su identidad.">C. Borrar todo lo antiguo.</button>
+            </div>
+            <div class="result" aria-live="polite"></div>
+          </article>
+
+          <article class="challenge">
+            <h4>Reto 3: Memoria familiar</h4>
+            <p>Tu familiar mayor te cuenta como se vivia, cuanto alcanzaba el dinero y como cambio la ciudad.</p>
+            <div class="choices">
+              <button class="choice" data-type="bad" data-response="Perdiste: inventar un testimonio rompe la honestidad del proyecto historico.">A. Inventar la entrevista.</button>
+              <button class="choice" data-type="good" data-response="Decision responsable: escuchas, comparas pasado y presente, y reconoces la historia de tu familia.">B. Escuchar y registrar su voz.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: despreciar la memoria familiar te quita una fuente viva de historia.">C. Decir que esos recuerdos no importan.</button>
+            </div>
+            <div class="result" aria-live="polite"></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="level n3" id="nivel-3">
+      <div class="level-inner">
+        <div class="level-head">
+          <span class="tag">Nivel 3: 1982-2000</span>
+          <h2>Crisis, Neoliberalismo y Democracia</h2>
+          <p class="brief">
+            La crisis de 1982 trajo deuda, devaluacion e inflacion. Despues llegaron reformas neoliberales, privatizaciones y apertura comercial con el TLCAN. Al mismo tiempo crecieron movimientos sociales y el pluralismo politico, hasta el cambio electoral del ano 2000.
+          </p>
+        </div>
+
+        <div class="media-grid" aria-label="Imagenes y video del nivel 3">
+          <figure class="media-card">
+            <img src="https://commons.wikimedia.org/wiki/Special:FilePath/President_Bill_Clinton_signs_NAFTA.jpg" alt="Firma del Tratado de Libre Comercio de America del Norte" />
+            <figcaption>TLCAN y apertura comercial</figcaption>
+          </figure>
+          <figure class="media-card video-frame">
+            <video controls preload="metadata" poster="https://commons.wikimedia.org/wiki/Special:FilePath/President_Bill_Clinton_signs_NAFTA.jpg">
+              <source src="https://commons.wikimedia.org/wiki/Special:FilePath/Signing_of_NAFTA_(1993).webm" type="video/webm" />
+            </video>
+            <figcaption>Video corto sugerido: firma del TLCAN</figcaption>
+          </figure>
+        </div>
+
+        <div class="challenges">
+          <article class="challenge">
+            <h4>Reto 1: Autoritarismo o democracia</h4>
+            <p>La sociedad exige elecciones mas limpias, libertad de expresion y respeto a movimientos sociales.</p>
+            <div class="choices">
+              <button class="choice" data-type="bad" data-response="Perdiste: quedarse en el autoritarismo limita derechos y mantiene el poder concentrado.">A. Quedarte con el sistema autoritario.</button>
+              <button class="choice" data-type="good" data-response="Decision responsable: apoyas la participacion ciudadana y el pluralismo politico que se consolido hacia el ano 2000.">B. Apoyar democracia y pluralismo.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: la indiferencia deja que otros decidan el futuro publico sin rendir cuentas.">C. No participar en nada.</button>
+            </div>
+            <div class="result" aria-live="polite"></div>
+          </article>
+
+          <article class="challenge">
+            <h4>Reto 2: Apertura comercial</h4>
+            <p>El TLCAN abre mercados, pero tambien presiona a trabajadores, campo e industrias locales.</p>
+            <div class="choices">
+              <button class="choice" data-type="bad" data-response="Perdiste: abrir la economia sin protecciones puede dejar a comunidades vulnerables atras.">A. Abrir todo sin reglas sociales.</button>
+              <button class="choice" data-type="good" data-response="Decision responsable: apoyas comercio con derechos laborales, educacion y proteccion a sectores afectados.">B. Abrir con derechos y apoyo.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: cerrar el pais por completo tambien reduce oportunidades y aprendizaje.">C. Rechazar cualquier intercambio.</button>
+            </div>
+            <div class="result" aria-live="polite"></div>
+          </article>
+
+          <article class="challenge">
+            <h4>Reto 3: Eleccion del 2000</h4>
+            <p>Mexico vive alternancia presidencial despues de decadas de dominio de un solo partido.</p>
+            <div class="choices">
+              <button class="choice" data-type="good" data-response="Decision responsable: aceptas resultados, vigilancia ciudadana e instituciones electorales mas fuertes.">A. Respetar el voto ciudadano.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: negar resultados sin pruebas debilita la confianza democratica.">B. Desconocer todo por costumbre.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: usar violencia politica destruye la participacion pacifica.">C. Resolverlo con violencia.</button>
+            </div>
+            <div class="result" aria-live="polite"></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="level n4" id="nivel-4">
+      <div class="level-inner">
+        <div class="level-head">
+          <span class="tag">Nivel 4: Nuevo orden mundial</span>
+          <h2>Revolucion Digital y Nuevo Orden</h2>
+          <p class="brief">
+            La caida del bloque sovietico cambio el equilibrio mundial. Al mismo tiempo, Internet transformo la comunicacion, la economia y la forma de aprender. Hoy los algoritmos pueden personalizar informacion, pero tambien empujar miedo, enojo y desinformacion.
+          </p>
+        </div>
+
+        <div class="media-grid" aria-label="Imagenes y video del nivel 4">
+          <figure class="media-card">
+            <img src="https://commons.wikimedia.org/wiki/Special:FilePath/First_Web_Server.jpg" alt="Primer servidor web del CERN" />
+            <figcaption>Llegada de Internet</figcaption>
+          </figure>
+          <figure class="media-card">
+            <img src="https://commons.wikimedia.org/wiki/Special:FilePath/West_and_East_Germans_at_the_Brandenburg_Gate_in_1989.jpg" alt="Personas celebrando cerca de la Puerta de Brandeburgo en 1989" />
+            <figcaption>Caida del bloque sovietico</figcaption>
+          </figure>
+        </div>
+
+        <div class="challenges">
+          <article class="challenge">
+            <h4>Reto 1: Noticia falsa</h4>
+            <p>Recibes una noticia falsa por redes sociales que genera panico.</p>
+            <div class="choices">
+              <button class="choice" data-type="bad" data-response="Perdiste: compartir sin verificar multiplica el panico y puede danar a personas reales." data-image="https://commons.wikimedia.org/wiki/Special:FilePath/Graphic_on_Fake_News_by_VOA.jpg">A. Compartirla de inmediato.</button>
+              <button class="choice" data-type="good" data-response="Decision responsable: verificas fuente, fecha, autor y evidencia antes de publicar.">B. Verificar la fuente.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: burlarte sin investigar no corrige la mentira; tambien rompe el dialogo.">C. Reirte y atacar a quien la envio.</button>
+            </div>
+            <div class="result" aria-live="polite"></div>
+          </article>
+
+          <article class="challenge">
+            <h4>Reto 2: Algoritmo</h4>
+            <p>Una plataforma te muestra solo contenido que confirma lo que ya piensas.</p>
+            <div class="choices">
+              <button class="choice" data-type="bad" data-response="Perdiste: dejar que el algoritmo decida todo reduce tu mirada del mundo.">A. Creer que eso es toda la realidad.</button>
+              <button class="choice" data-type="good" data-response="Decision responsable: comparas fuentes distintas y sales de la burbuja informativa.">B. Buscar varias perspectivas.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: dar clic solo a contenido de enojo ensena al algoritmo a mostrarte mas conflicto.">C. Dar clic solo a lo que da coraje.</button>
+            </div>
+            <div class="result" aria-live="polite"></div>
+          </article>
+
+          <article class="challenge">
+            <h4>Reto 3: Vida digital</h4>
+            <p>Internet te permite crear, estudiar y compartir informacion, pero tambien exige responsabilidad.</p>
+            <div class="choices">
+              <button class="choice" data-type="good" data-response="Decision responsable: cuidas tus datos, citas fuentes y usas tecnologia para aprender.">A. Cuidar datos y citar fuentes.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: compartir contrasenas o datos personales te vuelve vulnerable.">B. Compartir tus contrasenas.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: copiar contenido sin credito borra el trabajo de otras personas.">C. Copiar trabajos sin citar.</button>
+            </div>
+            <div class="result" aria-live="polite"></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="level n5" id="nivel-5">
+      <div class="level-inner">
+        <div class="level-head">
+          <span class="tag">Nivel 5: Cierre</span>
+          <h2>Mi Identidad</h2>
+          <p class="brief">
+            La historia no es solo una lista de fechas: tambien vive en los recuerdos familiares, en la comunidad y en las decisiones que tomamos cada dia.
+          </p>
+        </div>
+
+        <div class="media-grid avatar-grid" aria-label="Imagen del nivel 5">
+          <figure class="media-card">
+            <img src="assets/mi-avatar.jpeg" alt="Avatar personal del estudiante" />
+            <figcaption>Mi avatar</figcaption>
+          </figure>
+        </div>
+
+        <div class="reflection">
+          <h3>Sintesis final</h3>
+          <blockquote>
+            La historia de mi pais y los recuerdos de mi familia me ayudan a entender de donde vengo y por que soy la persona que soy hoy. Al conocer como era la vida en los años 60 y 70, me doy cuenta de que cada generacion enfrento cambios economicos, sociales y tecnologicos que marcaron su forma de vivir. Mi comunidad tambien forma parte de mi identidad, porque en ella aprendo, convivo y construyo mi futuro. Como estudiante, quiero aprovechar la tecnologia de manera responsable, verificar la informacion que recibo, respetar a las personas diferentes a mi y participar en una sociedad con mas paz, democracia, justicia y oportunidades para todos.
+          </blockquote>
+        </div>
+
+        <div class="challenges">
+          <article class="challenge">
+            <h4>Reto 1: Lo que aprendi</h4>
+            <p>Despues del camino, debes decidir como usar la historia en tu vida.</p>
+            <div class="choices">
+              <button class="choice" data-type="bad" data-response="Perdiste: memorizar sin reflexionar hace que la historia se quede lejos de tu vida.">A. Memorizar fechas y olvidar todo.</button>
+              <button class="choice" data-type="good" data-response="Decision responsable: relacionas historia, familia y comunidad para entender tu identidad.">B. Conectar pasado y presente.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: creer que la historia no importa facilita repetir errores.">C. Decir que el pasado no sirve.</button>
+            </div>
+            <div class="result" aria-live="polite"></div>
+          </article>
+
+          <article class="challenge">
+            <h4>Reto 2: Cultura de Paz</h4>
+            <p>En la escuela surge un conflicto por diferencias de origen, ideas o gustos.</p>
+            <div class="choices">
+              <button class="choice" data-type="good" data-response="Decision responsable: escuchas, dialogas y rechazas discriminacion.">A. Dialogar con respeto.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: burlarte de las diferencias repite logicas de odio vistas en la historia.">B. Burlarte de quien es diferente.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: ignorar el conflicto permite que crezca.">C. Mirar a otro lado.</button>
+            </div>
+            <div class="result" aria-live="polite"></div>
+          </article>
+
+          <article class="challenge">
+            <h4>Reto 3: Futuro que quiero</h4>
+            <p>Debes elegir que tipo de futuro quieres construir desde tu comunidad.</p>
+            <div class="choices">
+              <button class="choice" data-type="bad" data-response="Perdiste: un futuro con exclusion repite heridas del pasado.">A. Un futuro solo para unos cuantos.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: dejar que otros decidan todo te quita responsabilidad ciudadana.">B. No involucrarte nunca.</button>
+              <button class="choice" data-type="good" data-response="Decision responsable: construyes un futuro con estudio, memoria, justicia, tecnologia responsable y paz.">C. Participar y construir paz.</button>
+            </div>
+            <div class="result" aria-live="polite"></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="level n6" id="nivel-6">
+      <div class="level-inner">
+        <div class="level-head">
+          <span class="tag">Nivel 6: Humanidades</span>
+          <h2>Humanidades y Cultura de Paz</h2>
+          <p class="brief">
+            Las humanidades estudian al ser humano: su historia, pensamiento, arte, lenguaje, valores y derechos. Nos ayudan a comprender a otras personas, analizar problemas con empatia y tomar decisiones justas en la vida diaria.
+          </p>
+        </div>
+
+        <div class="media-grid" aria-label="Imagenes del nivel 6">
+          <figure class="media-card">
+            <img src="https://commons.wikimedia.org/wiki/Special:FilePath/Eleanor_Roosevelt_and_Human_Rights_Declaration.jpg" alt="Eleanor Roosevelt sosteniendo la Declaracion Universal de los Derechos Humanos" />
+            <figcaption>Derechos humanos y dignidad</figcaption>
+          </figure>
+          <figure class="media-card">
+            <img src="https://commons.wikimedia.org/wiki/Special:FilePath/The_Thinker%2C_Rodin.jpg" alt="Escultura El Pensador de Auguste Rodin" />
+            <figcaption>Pensamiento critico y reflexion</figcaption>
+          </figure>
+        </div>
+
+        <div class="challenges">
+          <article class="challenge">
+            <h4>Reto 1: Empatia</h4>
+            <p>Un companero cuenta una experiencia dificil y algunos se burlan de el.</p>
+            <div class="choices">
+              <button class="choice" data-type="bad" data-response="Perdiste: burlarte del dolor de otra persona rompe la convivencia y normaliza la discriminacion.">A. Reirte para quedar bien.</button>
+              <button class="choice" data-type="good" data-response="Decision responsable: escuchas con respeto, muestras empatia y ayudas a crear un ambiente seguro.">B. Escuchar y apoyar.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: ignorar una agresion permite que el problema continue.">C. Hacer como que no viste nada.</button>
+            </div>
+            <div class="result" aria-live="polite"></div>
+          </article>
+
+          <article class="challenge">
+            <h4>Reto 2: Pensamiento critico</h4>
+            <p>Te llega una opinion muy fuerte sobre un tema social, pero no trae datos ni argumentos.</p>
+            <div class="choices">
+              <button class="choice" data-type="bad" data-response="Perdiste: aceptar una idea sin pensar puede llevarte a prejuicios o conclusiones injustas.">A. Creerla sin preguntar.</button>
+              <button class="choice" data-type="good" data-response="Decision responsable: analizas argumentos, buscas contexto y formas tu propia opinion con respeto.">B. Analizar antes de opinar.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: insultar no demuestra razon; solo cierra el dialogo.">C. Responder con insultos.</button>
+            </div>
+            <div class="result" aria-live="polite"></div>
+          </article>
+
+          <article class="challenge">
+            <h4>Reto 3: Derechos humanos</h4>
+            <p>En tu comunidad alguien es excluido por su origen, apariencia, religion o forma de pensar.</p>
+            <div class="choices">
+              <button class="choice" data-type="good" data-response="Decision responsable: defiendes la dignidad de todas las personas y promueves una convivencia mas justa.">A. Defender su dignidad.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: excluir a alguien por ser diferente contradice los derechos humanos.">B. Apoyar que lo excluyan.</button>
+              <button class="choice" data-type="bad" data-response="Perdiste: quedarse neutral ante la injusticia casi siempre favorece al abuso.">C. Decir que no es tu problema.</button>
+            </div>
+            <div class="result" aria-live="polite"></div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="sources">
+    <div class="sources-inner">
+      <h2>Fuentes visuales</h2>
+      <p>Imagenes base de Wikimedia Commons y espacios editables de Placehold para reemplazar con fotos propias.</p>
+      <ul class="source-list">
+        <li><a href="https://commons.wikimedia.org/wiki/Main_Page" target="_blank" rel="noreferrer">Wikimedia Commons</a></li>
+        <li><a href="https://placehold.co/" target="_blank" rel="noreferrer">Placehold</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <script>
+    const scoreLabel = document.getElementById("score");
+    const resetBtn = document.getElementById("resetBtn");
+    const choices = Array.from(document.querySelectorAll(".choice"));
+    const totalResponsible = document.querySelectorAll('.choice[data-type="good"]').length;
+    let score = 0;
+
+    function updateScore() {
+      scoreLabel.textContent = `${score} / ${totalResponsible} decisiones responsables`;
+    }
+
+    choices.forEach((button) => {
+      button.addEventListener("click", () => {
+        const challenge = button.closest(".challenge");
+        if (challenge.dataset.answered === "true") return;
+
+        const result = challenge.querySelector(".result");
+        const isGood = button.dataset.type === "good";
+        const image = button.dataset.image;
+
+        challenge.dataset.answered = "true";
+        button.classList.add("selected", isGood ? "good" : "bad");
+        challenge.querySelectorAll(".choice").forEach((choice) => {
+          choice.disabled = true;
+        });
+
+        if (isGood) score += 1;
+        updateScore();
+
+        result.className = `result show ${isGood ? "good" : "bad"}`;
+        result.innerHTML = "";
+
+        const message = document.createElement("p");
+        message.textContent = button.dataset.response;
+        result.appendChild(message);
+
+        if (image) {
+          const img = document.createElement("img");
+          img.src = image;
+          img.alt = "Consecuencia historica de la decision";
+          result.appendChild(img);
+        }
+      });
+    });
+
+    resetBtn.addEventListener("click", () => {
+      score = 0;
+      updateScore();
+      document.querySelectorAll(".challenge").forEach((challenge) => {
+        delete challenge.dataset.answered;
+        const result = challenge.querySelector(".result");
+        result.className = "result";
+        result.innerHTML = "";
+        challenge.querySelectorAll(".choice").forEach((choice) => {
+          choice.disabled = false;
+          choice.classList.remove("selected", "good", "bad");
+        });
+      });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  </script>
+</body>
+</html>
